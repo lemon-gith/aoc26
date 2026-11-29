@@ -68,8 +68,15 @@ impl Ctx {
         (client, &self.cfg)
     }
 
-    pub fn has_session(&mut self) -> bool {
-        self.api().0.has_session()
+    /// Whether to use the AoC API on our own initiative (auto-download, offers to submit):
+    /// it isn't disabled and there's a session cookie.
+    pub fn online(&mut self) -> bool {
+        self.api().0.available()
+    }
+
+    /// For commands that exist to talk to AoC: fail early if they can't.
+    pub fn require_api(&mut self) -> Result<()> {
+        self.api().0.check()
     }
 
     pub fn inputs_dir(&self) -> PathBuf {

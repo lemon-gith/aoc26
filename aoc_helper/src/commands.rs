@@ -60,7 +60,7 @@ pub fn run(ctx: &mut Ctx, specs: Vec<String>) -> Result<()> {
     }
     let mut days: Vec<u8> = jobs.iter().map(|j| j.0).collect();
     days.dedup();
-    let have_session = ctx.has_session();
+    let have_session = ctx.online();
     for &d in &days {
         if !ctx.input_path(d).is_file() && have_session && ctx.is_unlocked(d) {
             actions::pull_verbose(ctx, d);
@@ -95,6 +95,7 @@ pub fn submit(ctx: &mut Ctx, spec_str: String, answer: Option<String>, yes: bool
             [(d, p)] => (*d, *p),
             _ => bail!("submit one part at a time, like `aoc submit 5.1`"),
         };
+    ctx.require_api()?;
     ctx.ensure_unlocked(day)?;
     let year = ctx.year();
     if ctx.is_free_star(day, part) {
@@ -190,6 +191,7 @@ fn claim(ctx: &mut Ctx, yes: bool) -> Result<()> {
 }
 
 pub fn sync(ctx: &mut Ctx, specs: Vec<String>) -> Result<()> {
+    ctx.require_api()?;
     let all = ctx.unlocked_days();
     let specs = if specs.is_empty() {
         vec!["all".to_owned()]

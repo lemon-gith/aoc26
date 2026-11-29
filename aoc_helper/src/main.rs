@@ -94,7 +94,7 @@ fn main() {
 
 fn run(cli: Cli) -> anyhow::Result<()> {
     let mut ctx = ctx::Ctx::load()?;
-    if ctx.cfg.user_agent.trim().is_empty() && needs_network(&cli.cmd) {
+    if !ctx.cfg.disable_api && ctx.cfg.user_agent.trim().is_empty() && needs_network(&cli.cmd) {
         ui::note(
             "tip: set user_agent in aoc_helper/config.toml (AoC asks tools to include contact info)",
         );

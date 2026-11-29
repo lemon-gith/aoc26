@@ -364,8 +364,10 @@ fn pipeline(ctx: &mut Ctx, s: &mut Session, rx: &Receiver<()>) -> Result<Flow> {
         if part == 2 && ctx.ys().stars(day) == 0 {
             break; // part 2 opens after part 1
         }
-        if !ctx.has_session() {
-            ui::note("add AOC_SESSION to aoc_helper/.env to submit from here");
+        if !ctx.online() {
+            if !ctx.cfg.disable_api {
+                ui::note("add AOC_SESSION to aoc_helper/.env to submit from here");
+            }
             break;
         }
         if ctx.cfg.check_unlock && !ctx.is_unlocked(day) {

@@ -89,7 +89,7 @@ fn now() -> u64 {
 /// The private leaderboard, from cache unless it's older than the refresh interval
 /// (never less than 15 minutes). `None` if no leaderboard is configured.
 pub fn leaderboard(ctx: &mut Ctx) -> Result<Option<Board>> {
-    if ctx.cfg.leaderboard.id.trim().is_empty() {
+    if ctx.cfg.disable_api || ctx.cfg.leaderboard.id.trim().is_empty() {
         return Ok(None);
     }
     let cache = ctx.cache_dir().join(format!(
@@ -110,7 +110,7 @@ pub fn leaderboard(ctx: &mut Ctx) -> Result<Option<Board>> {
     {
         return Ok(cached);
     }
-    if !ctx.has_session() {
+    if !ctx.online() {
         return Ok(cached);
     }
     match with_client(ctx, |c, cfg| c.fetch_leaderboard(cfg)) {
@@ -465,7 +465,7 @@ pub fn set_day(ctx: &mut Ctx, day: u8) -> Result<()> {
     if scaffold(ctx, day)? {
         ui::ok(&format!("created src/days/d{day:02}.rs"));
     }
-    if ctx.has_session() {
+    if ctx.online() {
         pull_verbose(ctx, day);
         if let Err(e) = sync_day(ctx, day) {
             ui::warn(&format!("couldn't read the day {day} puzzle page: {e:#}"));
@@ -474,7 +474,13 @@ pub fn set_day(ctx: &mut Ctx, day: u8) -> Result<()> {
             ui::warn(&format!("couldn't fetch the leaderboard: {e:#}"));
         }
     } else if !ctx.input_path(day).is_file() {
-        ui::warn("no session cookie in aoc_helper/.env, so the input wasn't downloaded");
+        if ctx.cfg.disable_api {
+            ui::note(&format!(
+                "the AoC API is off, so put your input in inputs/{day:02}.txt yourself"
+            ));
+        } else {
+            ui::warn("no session cookie in aoc_helper/.env, so the input wasn't downloaded");
+        }
     }
     if day == ctx.final_day() {
         ui::note(&format!(
@@ -656,7 +662,7 @@ pub fn without_free_star(ctx: &Ctx, jobs: &mut Vec<(u8, u8)>) -> bool {
 /// If the free star can be claimed, offer to. Returns `None` if a watched file changed
 /// while asking, otherwise whether it was claimed.
 pub fn offer_free_star(ctx: &mut Ctx, changes: Option<&Receiver<()>>) -> Result<Option<bool>> {
-    if !matches!(free_star(ctx), FreeStar::Ready) || !ctx.has_session() {
+    if !matches!(free_star(ctx), FreeStar::Ready) || !ctx.online() {
         return Ok(Some(false));
     }
     let last = ctx.final_day();

@@ -56,11 +56,17 @@ Changes to `aoc_helper/` are picked up automatically the next time you run `./st
 2. Copy `aoc_helper/.env.example` to `aoc_helper/.env` and paste **just the cookie's value** after
    `AOC_SESSION=`. You don't need the `_ga` cookies. `.env` is gitignored. Treat the cookie like
    a password, because it logs in as you.
-3. Put a way to contact you in `user_agent` in `aoc_helper/config.toml`. AoC asks automated
-   tools to do this.
+3. Put your email after `USER_EMAIL=` in the same `.env`. AoC asks automated tools to include a
+   way to contact you, so `aoc` fills it into the `{x@y.tld}` part of `user_agent` in
+   `aoc_helper/config.toml` and won't make requests until it's set. Keeping it in `.env` means
+   your email is never committed.
 
 The cookie lasts about a month. If downloads start failing with "rejected the session cookie",
 grab a fresh one.
+
+**Rather not connect to AoC at all?** Set `disable_api = true` in `aoc_helper/config.toml`. `aoc`
+then works offline: `watch`, `run`, `day` and `status` all work, but nothing is downloaded or
+submitted. Save your inputs as `inputs/NN.txt` yourself, e.g. `inputs/05.txt` for day 5.
 
 ## The `aoc` command
 
@@ -142,6 +148,8 @@ You can also run solutions without the helper: `cargo run --release -- 5 6.1 all
 - `year` and `days`: which event, and how many puzzles it has (12 from 2025 on).
 - `urls`: where inputs, puzzles, answers and the leaderboard are fetched from. If AoC moves
   something, fix it here.
+- `user_agent`: identifies `aoc` to AoC. `{x@y.tld}` is filled in from `USER_EMAIL` in `.env`.
+- `disable_api`: set to `true` to use `aoc` offline only (see above).
 - `check_unlock`: don't fetch puzzles before they unlock (midnight US-Eastern).
 - `[watch]`: the warnings behaviour above, the debounce delay, and `poll = true` if saves aren't
   noticed (e.g. Docker Desktop on Windows with the repo on the Windows filesystem).

@@ -19,9 +19,15 @@ use crate::config::Config;
 
 const MIN_GAP: Duration = Duration::from_millis(1500);
 
+/// In `user_agent`, this is replaced with `USER_EMAIL` from aoc_helper/.env.
+pub const EMAIL_PLACEHOLDER: &str = "{x@y.tld}";
+
 pub struct Client {
     agent: Agent,
     session: Option<String>,
+    /// why no requests may be made at all (API disabled, User-Agent incomplete)
+    blocked: Option<String>,
+    disabled: bool,
     last_request: Option<Instant>,
 }
 
@@ -44,10 +50,20 @@ pub struct PuzzlePage {
 
 impl Client {
     pub fn new(cfg: &Config, helper_dir: &Path) -> Client {
-        let ua = if cfg.user_agent.trim().is_empty() {
-            concat!("aoc_helper/", env!("CARGO_PKG_VERSION")).to_owned()
+        let dotenv = DotEnv::load(helper_dir);
+        let session = dotenv.get("AOC_SESSION").and_then(|s| clean_session(&s));
+        let (ua, ua_problem) =
+            match user_agent(&cfg.user_agent, dotenv.get("USER_EMAIL").as_deref()) {
+                Ok(ua) => (ua, None),
+                Err(problem) => (DEFAULT_UA.to_owned(), Some(problem)),
+            };
+        let blocked = if cfg.disable_api {
+            Some(
+                "the AoC API is turned off (disable_api = true in aoc_helper/config.toml)"
+                    .to_owned(),
+            )
         } else {
-            cfg.user_agent.trim().to_owned()
+            ua_problem
         };
         let config = Agent::config_builder()
             .user_agent(ua)
@@ -56,16 +72,32 @@ impl Client {
             .build();
         Client {
             agent: Agent::new_with_config(config),
-            session: load_session(helper_dir),
+            session,
+            blocked,
+            disabled: cfg.disable_api,
             last_request: None,
         }
     }
 
-    pub fn has_session(&self) -> bool {
-        self.session.is_some()
+    /// Whether to try AoC requests on our own initiative (auto-downloads, offers to submit).
+    /// Problems like a missing USER_EMAIL still show up as an error once a request is made.
+    pub fn available(&self) -> bool {
+        !self.disabled && self.session.is_some()
+    }
+
+    /// Everything a request needs is in place, or why not.
+    pub fn check(&self) -> Result<()> {
+        if let Some(problem) = &self.blocked {
+            bail!("{problem}");
+        }
+        self.session()?;
+        Ok(())
     }
 
     fn session(&self) -> Result<&str> {
+        if let Some(problem) = &self.blocked {
+            bail!("{problem}");
+        }
         self.session.as_deref().ok_or_else(|| {
             anyhow!("no AoC session cookie: copy aoc_helper/.env.example to aoc_helper/.env and fill in AOC_SESSION")
         })
@@ -219,19 +251,56 @@ fn unescape(s: &str) -> String {
         .replace("&amp;", "&")
 }
 
-fn load_session(helper_dir: &Path) -> Option<String> {
-    let from_file = || {
-        let text = fs::read_to_string(helper_dir.join(".env")).ok()?;
-        dotenvy::from_read_iter(text.as_bytes())
-            .filter_map(|r| r.ok())
-            .find(|(k, _)| k == "AOC_SESSION")
-            .map(|(_, v)| v)
-    };
-    let raw = env::var("AOC_SESSION")
-        .ok()
-        .filter(|s| !s.trim().is_empty())
-        .or_else(from_file)?;
-    clean_session(&raw)
+const DEFAULT_UA: &str = concat!("aoc_helper/", env!("CARGO_PKG_VERSION"));
+
+/// aoc_helper/.env, with real environment variables taking priority.
+struct DotEnv(Vec<(String, String)>);
+
+impl DotEnv {
+    fn load(helper_dir: &Path) -> DotEnv {
+        let vars = fs::read_to_string(helper_dir.join(".env"))
+            .map(|text| {
+                dotenvy::from_read_iter(text.as_bytes())
+                    .filter_map(|r| r.ok())
+                    .collect()
+            })
+            .unwrap_or_default();
+        DotEnv(vars)
+    }
+
+    fn get(&self, key: &str) -> Option<String> {
+        let non_empty = |s: &String| !s.trim().is_empty();
+        env::var(key).ok().filter(non_empty).or_else(|| {
+            self.0
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.clone())
+                .filter(non_empty)
+        })
+    }
+}
+
+/// The User-Agent from config.toml, with `{x@y.tld}` replaced by USER_EMAIL.
+fn user_agent(template: &str, email: Option<&str>) -> std::result::Result<String, String> {
+    let template = template.trim();
+    if template.is_empty() {
+        return Ok(DEFAULT_UA.to_owned());
+    }
+    if !template.contains(EMAIL_PLACEHOLDER) {
+        return Ok(template.to_owned());
+    }
+    let email = email.map(str::trim).unwrap_or("");
+    if email.is_empty() {
+        return Err(format!(
+            "set USER_EMAIL in aoc_helper/.env: it fills in {EMAIL_PLACEHOLDER} in user_agent \
+             (AoC asks automated tools to include a way to contact you)"
+        ));
+    }
+    // it goes in a header, so no spaces or control characters (e.g. newlines)
+    if !email.contains('@') || email.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err("USER_EMAIL in aoc_helper/.env doesn't look like an email address".to_owned());
+    }
+    Ok(template.replace(EMAIL_PLACEHOLDER, email))
 }
 
 /// Accept `abc`, `session=abc`, or a whole pasted cookie header.
@@ -249,6 +318,28 @@ fn clean_session(raw: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn user_agents() {
+        let t = "github.com/me/aoc26, used by {x@y.tld}";
+        assert_eq!(
+            user_agent(t, Some("a@b.c")).unwrap(),
+            "github.com/me/aoc26, used by a@b.c"
+        );
+        assert_eq!(
+            user_agent(t, Some(" a@b.c ")).unwrap(),
+            "github.com/me/aoc26, used by a@b.c"
+        );
+        assert!(user_agent(t, None).unwrap_err().contains("USER_EMAIL"));
+        assert!(user_agent(t, Some("")).is_err());
+        assert!(user_agent(t, Some("not-an-email")).is_err());
+        assert!(user_agent(t, Some("a@b.c\r\nX-Evil: 1")).is_err());
+        assert_eq!(
+            user_agent("no placeholder", None).unwrap(),
+            "no placeholder"
+        );
+        assert_eq!(user_agent("", None).unwrap(), DEFAULT_UA);
+    }
 
     #[test]
     fn sessions() {

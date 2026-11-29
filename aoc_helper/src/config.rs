@@ -10,6 +10,8 @@ pub struct Config {
     pub days: u8,
     #[serde(default)]
     pub user_agent: String,
+    #[serde(default)]
+    pub disable_api: bool,
     #[serde(default = "yes")]
     pub check_unlock: bool,
     pub urls: Urls,
