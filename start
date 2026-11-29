@@ -30,7 +30,7 @@ case "${1:-}" in
 esac
 
 # --build is quick when nothing changed, and picks up edits to aoc_helper/
-docker compose up --detach --build --wait aoc >/dev/null
+docker compose up --detach --build --wait aoc
 
 if [ $# -eq 0 ]; then
     exec docker compose exec aoc bash
