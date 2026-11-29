@@ -1,0 +1,8 @@
+# Only the helper's source is needed to build the image (the repo itself is mounted).
+# Everything else is left out on purpose: files `aoc` writes at runtime (state.toml,
+# config.toml, .cache/, ...) would otherwise change the build context, making ./start
+# rebuild the image and recreate the container, which closes every open shell.
+*
+!aoc_helper/Cargo.toml
+!aoc_helper/Cargo.lock
+!aoc_helper/src/
