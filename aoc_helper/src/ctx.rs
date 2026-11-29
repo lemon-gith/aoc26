@@ -109,6 +109,16 @@ impl Ctx {
         Ok(())
     }
 
+    /// The last day, whose part 2 is a free star for collecting all the others.
+    pub fn final_day(&self) -> u8 {
+        self.cfg.days
+    }
+
+    /// Whether (day, part) is the final day's free star, which has nothing to solve.
+    pub fn is_free_star(&self, day: u8, part: u8) -> bool {
+        day == self.final_day() && part == 2
+    }
+
     pub fn unlock_time(&self, day: u8) -> DateTime<Utc> {
         // puzzles unlock at midnight US-Eastern (UTC-5) on each day of December
         Utc.with_ymd_and_hms(self.cfg.year, 12, day as u32, 5, 0, 0)

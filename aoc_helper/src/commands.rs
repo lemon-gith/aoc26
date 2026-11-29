@@ -4,7 +4,7 @@ use anyhow::{Result, bail};
 use chrono::Utc;
 use crossterm::style::Stylize;
 
-use crate::actions::{self, Outcome, Submitted};
+use crate::actions::{self, FreeStar, Outcome, Submitted};
 use crate::answers::Check;
 use crate::ctx::Ctx;
 use crate::{spec, ui};
@@ -53,8 +53,9 @@ pub fn run(ctx: &mut Ctx, specs: Vec<String>) -> Result<()> {
     let implemented: Vec<u8> = (1..=ctx.cfg.days)
         .filter(|&d| ctx.day_file(d).is_file() || ctx.day_dir(d).is_dir())
         .collect();
-    let jobs = spec::parse(&specs, ctx.cfg.days, &implemented)?;
-    if jobs.is_empty() {
+    let mut jobs = spec::parse(&specs, ctx.cfg.days, &implemented)?;
+    let free_star = actions::without_free_star(ctx, &mut jobs);
+    if jobs.is_empty() && !free_star {
         bail!("nothing to run: no days have been set up yet (try `aoc day 1`)");
     }
     let mut days: Vec<u8> = jobs.iter().map(|j| j.0).collect();
@@ -65,12 +66,19 @@ pub fn run(ctx: &mut Ctx, specs: Vec<String>) -> Result<()> {
             actions::pull_verbose(ctx, d);
         }
     }
-    let results = actions::run_solution(ctx, &jobs, None)?.unwrap_or_default();
+    let results = if jobs.is_empty() {
+        vec![]
+    } else {
+        actions::run_solution(ctx, &jobs, None)?.unwrap_or_default()
+    };
     println!();
     let mut total = 0;
     for r in &results {
         println!("{}", actions::describe(ctx, r).0);
         total += r.micros;
+    }
+    if free_star {
+        println!("{}", actions::free_star_line(ctx));
     }
     if results.len() > 1 {
         println!(
@@ -89,6 +97,9 @@ pub fn submit(ctx: &mut Ctx, spec_str: String, answer: Option<String>, yes: bool
         };
     ctx.ensure_unlocked(day)?;
     let year = ctx.year();
+    if ctx.is_free_star(day, part) {
+        return claim(ctx, yes);
+    }
     if part == 2 && ctx.ys().stars(day) == 0 {
         bail!("part 2 opens once part 1 is solved");
     }
@@ -131,13 +142,51 @@ pub fn submit(ctx: &mut Ctx, spec_str: String, answer: Option<String>, yes: bool
     {
         return Ok(());
     }
+    let last = ctx.final_day();
     if let Submitted::Correct = actions::submit(ctx, day, part, &answer)?
-        && part == 2
+        && (part == 2 || day == last)
         && let Some(next) = actions::after_day_complete(ctx, day, None)?
     {
         actions::set_day(ctx, next)?;
     }
     Ok(())
+}
+
+/// `aoc submit <last day>.2`: claim the free star.
+fn claim(ctx: &mut Ctx, yes: bool) -> Result<()> {
+    let last = ctx.final_day();
+    match actions::free_star(ctx) {
+        FreeStar::Claimed => {
+            ui::ok(&format!("you've already claimed day {last}'s free star"));
+            Ok(())
+        }
+        FreeStar::NotYet { part1, missing } => {
+            let also = if part1 { "" } else { "solve part 1 and " };
+            bail!(
+                "day {last} part 2 is a free star: {also}collect all the other stars first ({missing} to go). \
+                 If you have them already, run `aoc sync` to update your progress."
+            )
+        }
+        FreeStar::Ready => {
+            if !yes && ui::confirm(&format!("Claim day {last}'s free star?"), None)? != Some(true) {
+                return Ok(());
+            }
+            if actions::claim_free_star(ctx)? {
+                let stars = actions::star_count(ctx);
+                println!();
+                println!(
+                    "{}",
+                    format!(
+                        "🎉  That's all {stars} stars of {}. Congratulations!! 🎉",
+                        ctx.year()
+                    )
+                    .yellow()
+                    .bold()
+                );
+            }
+            Ok(())
+        }
+    }
 }
 
 pub fn sync(ctx: &mut Ctx, specs: Vec<String>) -> Result<()> {
@@ -179,10 +228,12 @@ pub fn status(ctx: &mut Ctx) -> Result<()> {
         };
         let line = if ctx.is_unlocked(day) {
             let s = ctx.ys().stars(day);
-            let file = if ctx.day_file(day).is_file() || ctx.day_dir(day).is_dir() {
-                ""
-            } else {
+            let file = if !(ctx.day_file(day).is_file() || ctx.day_dir(day).is_dir()) {
                 "  (not started)"
+            } else if day == ctx.final_day() && s == 1 {
+                "  (part 2: free star once you have all the others)"
+            } else {
+                ""
             };
             format!(
                 "{marker} Day {day:>2}  {}{}",

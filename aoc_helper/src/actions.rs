@@ -65,7 +65,7 @@ pub fn sync_day(ctx: &mut Ctx, day: u8) -> Result<u8> {
     for (i, ans) in page.answers.iter().enumerate().take(2) {
         ctx.answers.set_correct(year, day, i as u8 + 1, ans);
     }
-    let stars = page.answers.len().min(2) as u8;
+    let stars = page.stars.unwrap_or(page.answers.len().min(2) as u8);
     ctx.ys().set_stars(day, stars);
     ctx.answers.save()?;
     ctx.state.save()?;
@@ -358,11 +358,20 @@ pub fn submit(ctx: &mut Ctx, day: u8, part: u8, answer: &str) -> Result<Submitte
     let result = with_client(ctx, |c, cfg| c.submit(cfg, day, part, answer))?;
     let outcome = match result {
         Submission::Correct => {
-            ui::ok(&format!(
-                "{} Day {day} part {part} is correct!",
-                "★".yellow().bold()
-            ));
-            ctx.answers.set_correct(year, day, part, answer);
+            if ctx.is_free_star(day, part) {
+                ui::ok(&format!(
+                    "{} Claimed day {day}'s free star!",
+                    "★".yellow().bold()
+                ));
+            } else {
+                ui::ok(&format!(
+                    "{} Day {day} part {part} is correct!",
+                    "★".yellow().bold()
+                ));
+            }
+            if !ctx.is_free_star(day, part) {
+                ctx.answers.set_correct(year, day, part, answer);
+            }
             let stars = if part == 1 { 1 } else { 2 };
             ctx.ys().set_stars(day, stars);
             Submitted::Correct
@@ -375,7 +384,9 @@ pub fn submit(ctx: &mut Ctx, day: u8, part: u8, answer: &str) -> Result<Submitte
             ui::bad(&format!(
                 "{answer} isn't right{h}. AoC will make you wait a bit before the next try."
             ));
-            ctx.answers.add_wrong(year, day, part, answer, hint);
+            if !ctx.is_free_star(day, part) {
+                ctx.answers.add_wrong(year, day, part, answer, hint);
+            }
             Submitted::NotCorrect
         }
         Submission::TooSoon { wait } => {
@@ -465,6 +476,11 @@ pub fn set_day(ctx: &mut Ctx, day: u8) -> Result<()> {
     } else if !ctx.input_path(day).is_file() {
         ui::warn("no session cookie in aoc_helper/.env, so the input wasn't downloaded");
     }
+    if day == ctx.final_day() {
+        ui::note(&format!(
+            "day {day} is the last day: only part 1 needs solving, part 2 is a free star for collecting all the others"
+        ));
+    }
     ctx.ys().current_day = day;
     ctx.state.save()?;
     let stars = ctx.ys().stars(day);
@@ -484,7 +500,8 @@ pub fn unfinished(ctx: &mut Ctx) -> Vec<u8> {
         .collect()
 }
 
-/// Called when a day has just been completed: congratulate, then offer the next thing.
+/// Called when a day has just been completed (for the final day: its part 1, since
+/// part 2 is the free star): congratulate, then offer the next thing.
 /// Returns the day to switch to, if the user picked one.
 pub fn after_day_complete(
     ctx: &mut Ctx,
@@ -492,12 +509,33 @@ pub fn after_day_complete(
     changes: Option<&Receiver<()>>,
 ) -> Result<Option<u8>> {
     let stars = star_count(ctx);
+    let what = if ctx.ys().stars(day) == 2 {
+        "complete"
+    } else {
+        "part 1 done"
+    };
     println!();
     println!(
-        "🎄  Day {day} complete! You now have {} {}.",
+        "🎄  Day {day} {what}! You now have {} {}.",
         stars.to_string().yellow().bold(),
         if stars == 1 { "star" } else { "stars" }
     );
+    match offer_free_star(ctx, changes)? {
+        None => return Ok(None),
+        Some(true) => {
+            let stars = star_count(ctx);
+            println!("{}", format!("   That's {stars} stars!").yellow().bold());
+        }
+        Some(false) => {
+            if let (true, FreeStar::NotYet { missing, .. }) =
+                (day == ctx.final_day(), free_star(ctx))
+            {
+                ui::note(&format!(
+                    "part 2 is a free star once you have all the other stars ({missing} to go)"
+                ));
+            }
+        }
+    }
     let todo = unfinished(ctx);
     let total = ctx.cfg.days;
     if todo.is_empty() {
@@ -548,4 +586,94 @@ pub fn after_day_complete(
         }
         _ => Ok(None),
     }
+}
+
+// ---------------------------------------------------------------- the final day's free star
+
+pub enum FreeStar {
+    Claimed,
+    /// the final day's part 1 is solved and every other star is collected
+    Ready,
+    /// `missing` other stars still needed, and whether the final day's part 1 is done
+    NotYet {
+        part1: bool,
+        missing: u32,
+    },
+}
+
+pub fn free_star(ctx: &mut Ctx) -> FreeStar {
+    let last = ctx.final_day();
+    let ys = ctx.ys().clone();
+    if ys.stars(last) == 2 {
+        return FreeStar::Claimed;
+    }
+    let others: u32 = (1..last).map(|d| ys.stars(d) as u32).sum();
+    let missing = 2 * (last as u32 - 1) - others;
+    let part1 = ys.stars(last) >= 1;
+    if part1 && missing == 0 {
+        FreeStar::Ready
+    } else {
+        FreeStar::NotYet { part1, missing }
+    }
+}
+
+/// One line describing the free star, shown by `aoc run` / `aoc watch` in place of
+/// running a part 2 that has nothing to solve.
+pub fn free_star_line(ctx: &mut Ctx) -> String {
+    let label = format!("Day {:>2} part 2", ctx.final_day());
+    match free_star(ctx) {
+        FreeStar::Claimed => format!(
+            "{} {label}: {}",
+            "★".yellow().bold(),
+            "free star claimed".dark_grey()
+        ),
+        FreeStar::Ready => format!(
+            "{} {label}: {}",
+            "★".yellow().bold(),
+            format!(
+                "free star ready: `aoc submit {}.2` to claim it",
+                ctx.final_day()
+            )
+            .bold()
+        ),
+        FreeStar::NotYet { part1, missing } => {
+            let also = if part1 { "" } else { "this day's part 1 and " };
+            let msg = format!(
+                "nothing to solve: a free star once you have {also}all the others ({missing} to go)"
+            );
+            format!("{} {label}: {}", "·".dark_grey(), msg.dark_grey())
+        }
+    }
+}
+
+/// Remove the free star from a list of jobs, returning whether it was there.
+pub fn without_free_star(ctx: &Ctx, jobs: &mut Vec<(u8, u8)>) -> bool {
+    let before = jobs.len();
+    jobs.retain(|&(d, p)| !ctx.is_free_star(d, p));
+    jobs.len() != before
+}
+
+/// If the free star can be claimed, offer to. Returns `None` if a watched file changed
+/// while asking, otherwise whether it was claimed.
+pub fn offer_free_star(ctx: &mut Ctx, changes: Option<&Receiver<()>>) -> Result<Option<bool>> {
+    if !matches!(free_star(ctx), FreeStar::Ready) || !ctx.has_session() {
+        return Ok(Some(false));
+    }
+    let last = ctx.final_day();
+    println!();
+    println!("🌟  You've collected every other star, so day {last}'s free star is yours!");
+    match ui::confirm("Claim it?", changes)? {
+        None => Ok(None),
+        Some(false) => {
+            ui::note(&format!("claim it any time with `aoc submit {last}.2`"));
+            Ok(Some(false))
+        }
+        Some(true) => Ok(Some(claim_free_star(ctx)?)),
+    }
+}
+
+/// Claim the free star. On the site it's a button whose form posts the answer "done".
+pub fn claim_free_star(ctx: &mut Ctx) -> Result<bool> {
+    let last = ctx.final_day();
+    Ok(matches!(submit(ctx, last, 2, "done")?, Submitted::Correct))
 }

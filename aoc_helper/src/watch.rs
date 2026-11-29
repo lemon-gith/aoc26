@@ -332,7 +332,10 @@ fn pipeline(ctx: &mut Ctx, s: &mut Session, rx: &Receiver<()>) -> Result<Flow> {
         return Ok(Flow::Wait);
     }
     status("running");
-    let Some(results) = actions::run_solution(ctx, &[(day, 1), (day, 2)], Some(rx))? else {
+    // the final day's part 2 is a free star with nothing to solve, so it isn't run
+    let mut jobs = vec![(day, 1), (day, 2)];
+    let free_star = actions::without_free_star(ctx, &mut jobs);
+    let Some(results) = actions::run_solution(ctx, &jobs, Some(rx))? else {
         return Ok(Flow::Rerun);
     };
     clear_status();
@@ -342,6 +345,9 @@ fn pipeline(ctx: &mut Ctx, s: &mut Session, rx: &Receiver<()>) -> Result<Flow> {
         let (line, check) = actions::describe(ctx, r);
         println!("{line}");
         checks.push((r, check));
+    }
+    if free_star {
+        println!("{}", actions::free_star_line(ctx));
     }
 
     // ------------------------------------------------------------ 4. submit
@@ -383,22 +389,25 @@ fn pipeline(ctx: &mut Ctx, s: &mut Session, rx: &Receiver<()>) -> Result<Flow> {
     }
 
     // ------------------------------------------------------------ 5. day complete?
-    let both = (1..=2).all(|p| {
+    // on the final day, only part 1 needs solving
+    let parts: &[u8] = if free_star { &[1] } else { &[1, 2] };
+    let done = parts.iter().all(|&p| {
         results.iter().any(|r| {
             r.part == p
                 && matches!(&r.outcome, Outcome::Answer(a)
                     if matches!(ctx.answers.day(year, day).check(p, a), Check::Correct))
         })
     });
-    if both {
-        let just_now = stars_before < 2;
+    if done {
+        let just_now = stars_before < parts.len() as u8;
         if just_now || !s.offered_move {
             s.offered_move = true;
             if let Some(next) = actions::after_day_complete(ctx, day, Some(rx))? {
                 return Ok(Flow::Switch(next));
             }
         } else {
-            ui::ok(&format!("day {day} is complete {}", ui::stars(2)));
+            let stars = ctx.ys().stars(day);
+            ui::ok(&format!("day {day} is done {}", ui::stars(stars)));
         }
     }
     Ok(Flow::Wait)

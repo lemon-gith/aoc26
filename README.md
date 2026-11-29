@@ -87,6 +87,10 @@ Each time you save the day's file (`src/days/dNN.rs`, or anything in `src/days/d
 5. **Day done?** When both parts are correct, it congratulates you with your star count and offers to
    move to the next unfinished day.
 
+**The last day is different:** its part 2 is a free star, awarded once you have every other star,
+so there's nothing to solve for it. `aoc` only runs part 1 that day. As soon as you've collected
+all the other stars, it offers to claim the free star for you (or run `aoc submit 12.2`).
+
 Saving while it's asking you something just starts again with your new code. Press `r` to
 re-run, `q` to quit.
 

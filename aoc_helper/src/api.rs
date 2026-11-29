@@ -37,6 +37,9 @@ pub enum Submission {
 pub struct PuzzlePage {
     /// accepted answers, in part order ("Your puzzle answer was ...")
     pub answers: Vec<String>,
+    /// stars earned, from the "... of this puzzle (is/are) complete!" message. Needed on
+    /// the final day, whose free second star has no answer paragraph.
+    pub stars: Option<u8>,
 }
 
 impl Client {
@@ -124,7 +127,14 @@ impl Client {
         let re =
             RE.get_or_init(|| Regex::new(r"Your puzzle answer was <code>([^<]*)</code>").unwrap());
         let answers = re.captures_iter(&body).map(|c| unescape(&c[1])).collect();
-        Ok(PuzzlePage { answers })
+        let stars = if body.contains("Both parts of this puzzle are complete") {
+            Some(2)
+        } else if body.contains("The first half of this puzzle is complete") {
+            Some(1)
+        } else {
+            None
+        };
+        Ok(PuzzlePage { answers, stars })
     }
 
     pub fn submit(&mut self, cfg: &Config, day: u8, part: u8, answer: &str) -> Result<Submission> {
@@ -160,7 +170,8 @@ impl Client {
 fn parse_submission(html: &str) -> Submission {
     let text = article_text(html);
     let lower = text.to_lowercase();
-    if lower.contains("that's the right answer") {
+    // the final day's free star answers with a "finished every puzzle" message instead
+    if lower.contains("that's the right answer") || lower.contains("you've finished every puzzle") {
         Submission::Correct
     } else if lower.contains("that's not the right answer") {
         let hint = if lower.contains("too high") {
@@ -273,6 +284,12 @@ mod tests {
             Submission::TooSoon { wait } => assert_eq!(wait, "34s"),
             _ => panic!(),
         }
+        assert!(matches!(
+            parse_submission(&page(
+                "Congratulations! You've finished every puzzle in Advent of Code 2025!"
+            )),
+            Submission::Correct
+        ));
         assert!(matches!(
             parse_submission(&page(
                 "You don't seem to be solving the right level.  Did you already complete it?"
