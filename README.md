@@ -1,19 +1,27 @@
 # Advent of Code 2026
 
-[Challenges](https://adventofcode.com/2026)
+[AoC 2026 Challenges](https://adventofcode.com/2026)
 
 Solutions in Rust, with an `aoc` helper that re-checks your code every time you save:
 **clippy → your tests → your real input → submit**, asking you before each step that needs a decision.
 
-Everything (Rust, clippy, the `aoc` helper) lives in a Docker container. All you need on
-your machine is Docker and a way to run `./start` (macOS/Linux terminal, WSL or Git Bash on Windows).
+Everything (Rust, clippy, the `aoc` helper) lives in the Docker container. All you need on your machine is Docker and a way to run `./start` (macOS/Linux terminal, WSL or Git Bash on Windows).
 
 > [!IMPORTANT]
 > **Don't commit your puzzle inputs.** The Advent of Code author asks that inputs aren't
 > redistributed, so `inputs/` is gitignored. Its `answers.toml` (the answers to *your* inputs)
 > stays local too. Grab your own with `aoc pull`.
 
+> [!NOTE]
+> If you're running this on Windows (and the files in this repo aren't inside WSL), you may need to set file-change polling in [config.toml](./aoc_helper/config.toml).
+
 ## Getting started
+
+1. please open [aoc_helper/config.toml](./aoc_helper/config.toml) and set a point of contact for `user_agent` (this will only be seen by AoC's API)
+2. Also, set your `user_id` for the leaderboard at the bottom
+3. please read the [logging in to AoC](#logging-in-to-aoc-for-downloading-inputs-and-submitting) section below to provide `aoc_helper` with authentication to pull your puzzle inputs and submit your answers (if you so wish)
+
+Then you can run:
 
 ```sh
 ./start            # builds the container the first time (a few minutes), then opens a shell in it
