@@ -29,10 +29,10 @@ leaderboard = "/leaderboard/private/view/{id}.json"
 #   "never"  - show them, then go straight to the tests
 warnings = "ask"
 # Wait this long after a save before re-checking, so a burst of saves only runs once.
-debounce_ms = 300
+debounce_ms = 2000
 # Set to true if saves aren't noticed (e.g. Docker on a Windows-filesystem repo).
 poll = false
-poll_interval_ms = 500
+poll_interval_ms = 2000
 
 [run]
 # Build solutions in release mode for `aoc run`, `aoc submit` and real-input runs in `aoc watch`.
