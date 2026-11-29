@@ -3,7 +3,7 @@
 
 # Which Advent of Code event you're solving, and how many puzzles it has.
 # (From 2025 onwards AoC runs for 12 days.)
-year = 2025
+year = 2026
 days = 12
 
 # AoC asks that automated tools identify themselves with a way to contact you,
@@ -42,7 +42,7 @@ release = true
 # Optional: a private leaderboard to show in `aoc status` and to count your stars from.
 # The id is the number at the end of the leaderboard's URL. You're automatically on
 # a leaderboard of your own, whose id is your user id.
-id = ""
+id = "4733533"
 # Your AoC user id, if the leaderboard isn't your own (leave empty to use the owner).
 user_id = ""
 # AoC asks that leaderboards are fetched at most once every 15 minutes.
