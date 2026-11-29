@@ -30,5 +30,6 @@ macro_rules! days {
 }
 
 days! {
+    1 => d01,
     // aoc:days (the helper inserts new days above this line)
 }

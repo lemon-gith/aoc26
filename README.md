@@ -17,9 +17,8 @@ Everything (Rust, clippy, the `aoc` helper) lives in the Docker container. All y
 
 ## Getting started
 
-1. please open [aoc_helper/config.toml](./aoc_helper/config.toml) and set a point of contact for `user_agent` (this will only be seen by AoC's API)
-2. Also, set your `user_id` for the leaderboard at the bottom
-3. please read the [logging in to AoC](#logging-in-to-aoc-for-downloading-inputs-and-submitting) section below to provide `aoc_helper` with authentication to pull your puzzle inputs and submit your answers (if you so wish)
+1. please open [aoc_helper/config.toml](./aoc_helper/config.toml) and set your `user_id` for the leaderboard at the bottom
+2. please read the [logging in to AoC](#logging-in-to-aoc-for-downloading-inputs-and-submitting) section below to provide `aoc_helper` with authentication to pull your puzzle inputs and submit your answers (or disable that if you so wish)
 
 Then you can run:
 
@@ -39,13 +38,13 @@ The repo is mounted at `/aoc`, so you can keep editing on your own machine with 
 you like. Or attach your editor to the container: `.devcontainer/` is set up for VS Code and other
 devcontainer-aware editors, with rust-analyzer inside.
 
-| `./start ...` | |
-|---|---|
-| `./start` | open a shell in the container (starting/building it if needed) |
-| `./start aoc status` | run one command in the container |
-| `./start --rebuild` | rebuild the image from scratch |
-| `./start stop` | stop the container |
-| `./start clean` | remove the container and its cached builds |
+| `./start ...`        |                                                                |
+| -------------------- | -------------------------------------------------------------- |
+| `./start`            | open a shell in the container (starting/building it if needed) |
+| `./start aoc status` | run one command in the container                               |
+| `./start --rebuild`  | rebuild the image from scratch                                 |
+| `./start stop`       | stop the container                                             |
+| `./start clean`      | remove the container and its cached builds                     |
 
 Changes to `aoc_helper/` are picked up automatically the next time you run `./start`.
 
@@ -72,15 +71,15 @@ submitted. Save your inputs as `inputs/NN.txt` yourself, e.g. `inputs/05.txt` fo
 
 Any unambiguous prefix of a command works too (`aoc wa`, `aoc st`), as well as the short aliases.
 
-| Command | Alias | What it does |
-|---|---|---|
-| `aoc watch [day]` | `w` | the feedback loop (below); defaults to the current day |
-| `aoc run [specs]` | `r` | run solutions against your real inputs, checking them against known answers |
-| `aoc pull [specs]` | `p` | download inputs into `inputs/` (never re-downloads one you already have) |
-| `aoc day [N]` / `aoc set day N` | `d` | show or switch the current day: creates `dNN.rs`, pulls its input, syncs its progress |
-| `aoc status` | `s` | your stars calendar, plus your private leaderboard if one is configured |
-| `aoc submit N.P [answer]` | `sub` | submit an answer (computed from your solution unless given) |
-| `aoc sync [specs]` | | re-read which parts you've solved from the AoC site |
+| Command                         | Alias | What it does                                                                          |
+| ------------------------------- | ----- | ------------------------------------------------------------------------------------- |
+| `aoc watch [day]`               | `w`   | the feedback loop (below); defaults to the current day                                |
+| `aoc run [specs]`               | `r`   | run solutions against your real inputs, checking them against known answers           |
+| `aoc pull [specs]`              | `p`   | download inputs into `inputs/` (never re-downloads one you already have)              |
+| `aoc day [N]` / `aoc set day N` | `d`   | show or switch the current day: creates `dNN.rs`, pulls its input, syncs its progress |
+| `aoc status`                    | `s`   | your stars calendar, plus your private leaderboard if one is configured               |
+| `aoc submit N.P [answer]`       | `sub` | submit an answer (computed from your solution unless given)                           |
+| `aoc sync [specs]`              |       | re-read which parts you've solved from the AoC site                                   |
 
 **Day specs:** `5` (both parts), `5.1` (part 1 only), `3-7`, `all`, `all.2`. Combine them freely:
 `aoc run 5.1 6`.
