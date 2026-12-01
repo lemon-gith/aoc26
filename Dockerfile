@@ -2,8 +2,13 @@
 # all live in here, so nothing needs installing on your machine except Docker.
 # You normally don't build this by hand: `./start` does it.
 
-ARG RUST_VERSION=1.100
-FROM rust:${RUST_VERSION}-slim-trixie
+# Pinned to an exact image (the digest), not just the tag. Docker Hub republishes tags like
+# this one regularly; with only the tag, every build checks Docker Hub, and whenever the
+# tag has moved it re-downloads the base and rebuilds every step below. The pin means the
+# build never needs the network once the base is downloaded, and everyone gets the same image.
+# To update: `docker buildx imagetools inspect rust:<version>-slim-trixie` and copy the
+# top "Digest:" line (the multi-platform one, so it works on Intel and Apple Silicon).
+FROM rust:1.100-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git ca-certificates less procps \
