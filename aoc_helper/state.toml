@@ -1,0 +1,7 @@
+# Progress tracked by `aoc` (current day and finished days, no answers).
+# Safe to commit. Edited automatically, so comments here won't survive.
+
+[year.2026]
+current_day = 1
+completed = [1]
+part1_only = []
