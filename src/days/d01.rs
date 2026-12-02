@@ -69,6 +69,11 @@ fn top_k(histogram: HashMap<u64, u16>, k: usize) -> Vec<CountPair> {
 }
 */
 
+enum SortDir {
+    Ascending,
+    Descending,
+}
+
 #[derive(Clone)]
 struct CountPair {
     key: u64,
@@ -81,19 +86,22 @@ impl CountPair {
     }
 }
 
-fn sort_and_drop(histogram: HashMap<u64, u16>, k: usize) -> Vec<CountPair> {
+fn sort_and_drop(histogram: HashMap<u64, u16>, k: usize, sortdir: SortDir) -> Vec<CountPair> {
     let mut histovec: Vec<CountPair> = histogram
         .into_iter()
         .map(|(key, c)| CountPair::new(key, c))
         .collect();
 
-    histovec.sort_by(|a, b| {
-        if a.count < b.count {
-            Ordering::Greater
-        } else {
-            Ordering::Less
-        }
-    });
+    match sortdir {
+        SortDir::Ascending => histovec.sort_by_key(|item| item.count),
+        SortDir::Descending => histovec.sort_by(|a, b| {
+            if a.count < b.count {
+                Ordering::Greater
+            } else {
+                Ordering::Less
+            }
+        }),
+    }
 
     histovec.truncate(k);
     histovec
@@ -112,23 +120,31 @@ fn input_histogram(input: &str) -> HashMap<u64, u16> {
         })
 }
 
+fn multiply_counts(pairvec: Vec<CountPair>) -> Result<i128, String> {
+    let result = pairvec
+        .into_iter()
+        .map(|item| item.key)
+        .reduce(Mul::mul)
+        .ok_or("Unable to reduce Top K values")? as i128;
+
+    Ok(result)
+}
+
 pub fn puzzle1(input: &str) -> Result<Answer, String> {
     let histogram = input_histogram(input);
 
     const K: usize = 3;
-    let values: Vec<CountPair> = sort_and_drop(histogram, K);
-    Ok(Answer::from(
-        values
-            .into_iter()
-            .map(|item| item.key)
-            .reduce(Mul::mul)
-            .ok_or(format!("Unable to reduce Top {K} values"))? as i128,
-    ))
+    let values: Vec<CountPair> = sort_and_drop(histogram, K, SortDir::Descending);
+    Ok(Answer::from(multiply_counts(values)?))
 }
 
 #[allow(unused_variables)] // `input` is unused until you start; delete this line then
 pub fn puzzle2(input: &str) -> Result<Answer, String> {
-    Ok(Answer::Unsolved)
+    let histogram = input_histogram(input);
+
+    const K: usize = 3;
+    let values: Vec<CountPair> = sort_and_drop(histogram, K, SortDir::Ascending);
+    Ok(Answer::from(multiply_counts(values)?))
 }
 
 #[cfg(test)]
@@ -165,8 +181,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "add the example input + expected answer, then delete this line"]
     fn part2_example() {
-        assert_eq!(puzzle2(EXAMPLE), Ok(Answer::from(0)));
+        assert_eq!(puzzle2(EXAMPLE), Ok(Answer::from(193050)));
     }
 }
