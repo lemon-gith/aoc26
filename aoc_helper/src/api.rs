@@ -134,7 +134,7 @@ impl Client {
         let url = cfg.input_url(day);
         let (status, body) = self.get(&url)?;
         match status {
-            200 => Ok(strip_final_newline(body)),
+            200 => Ok(trim_input(&body)),
             400 | 500 => bail!(
                 "AoC rejected the session cookie (HTTP {status}); it may have expired, so grab a fresh one"
             ),
@@ -199,17 +199,11 @@ impl Client {
     }
 }
 
-/// AoC ends every input with a newline after its last line. Remove just that one, so the
-/// input is exactly what the puzzle gives, and any blank lines that belong to the input
-/// itself are kept.
-fn strip_final_newline(mut input: String) -> String {
-    if input.ends_with('\n') {
-        input.pop();
-        if input.ends_with('\r') {
-            input.pop();
-        }
-    }
-    input
+/// Remove trailing whitespace, such as the newline AoC adds after every input's last line.
+/// Newlines inside the input are kept, and so is leading whitespace, which can be part of
+/// the input (some inputs start with spaces that matter).
+fn trim_input(input: &str) -> String {
+    input.trim_end().to_owned()
 }
 
 fn parse_submission(html: &str) -> Submission {
@@ -355,14 +349,12 @@ mod tests {
     }
 
     #[test]
-    fn final_newline() {
-        let strip = |s: &str| strip_final_newline(s.to_owned());
-        assert_eq!(strip("1 2\n3 4\n"), "1 2\n3 4");
-        assert_eq!(strip("1 2\n3 4\n\n"), "1 2\n3 4\n"); // a trailing blank line in the input stays
-        assert_eq!(strip("1 2\r\n"), "1 2");
-        assert_eq!(strip("1 2"), "1 2");
-        assert_eq!(strip("\n"), "");
-        assert_eq!(strip(""), "");
+    fn input_trimming() {
+        assert_eq!(trim_input("1 2\n3 4\n"), "1 2\n3 4");
+        assert_eq!(trim_input("1 2\n\n3 4\n\n \t\r\n"), "1 2\n\n3 4"); // inner blank lines stay
+        assert_eq!(trim_input("    [D]\n1 2\n"), "    [D]\n1 2"); // leading spaces stay
+        assert_eq!(trim_input("1 2"), "1 2");
+        assert_eq!(trim_input("\n"), "");
     }
 
     #[test]
