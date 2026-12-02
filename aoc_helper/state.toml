@@ -2,6 +2,6 @@
 # Safe to commit. Edited automatically, so comments here won't survive.
 
 [year.2026]
-current_day = 1
+current_day = 2
 completed = [1]
-part1_only = []
+part1_only = [2]
