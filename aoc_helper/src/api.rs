@@ -134,7 +134,7 @@ impl Client {
         let url = cfg.input_url(day);
         let (status, body) = self.get(&url)?;
         match status {
-            200 => Ok(body),
+            200 => Ok(strip_final_newline(body)),
             400 | 500 => bail!(
                 "AoC rejected the session cookie (HTTP {status}); it may have expired, so grab a fresh one"
             ),
@@ -197,6 +197,19 @@ impl Client {
         serde_json::from_str(&body)
             .with_context(|| format!("{url} didn't return JSON (is the leaderboard id right?)"))
     }
+}
+
+/// AoC ends every input with a newline after its last line. Remove just that one, so the
+/// input is exactly what the puzzle gives, and any blank lines that belong to the input
+/// itself are kept.
+fn strip_final_newline(mut input: String) -> String {
+    if input.ends_with('\n') {
+        input.pop();
+        if input.ends_with('\r') {
+            input.pop();
+        }
+    }
+    input
 }
 
 fn parse_submission(html: &str) -> Submission {
@@ -339,6 +352,17 @@ mod tests {
             "no placeholder"
         );
         assert_eq!(user_agent("", None).unwrap(), DEFAULT_UA);
+    }
+
+    #[test]
+    fn final_newline() {
+        let strip = |s: &str| strip_final_newline(s.to_owned());
+        assert_eq!(strip("1 2\n3 4\n"), "1 2\n3 4");
+        assert_eq!(strip("1 2\n3 4\n\n"), "1 2\n3 4\n"); // a trailing blank line in the input stays
+        assert_eq!(strip("1 2\r\n"), "1 2");
+        assert_eq!(strip("1 2"), "1 2");
+        assert_eq!(strip("\n"), "");
+        assert_eq!(strip(""), "");
     }
 
     #[test]
