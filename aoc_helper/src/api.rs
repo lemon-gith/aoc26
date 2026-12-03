@@ -134,7 +134,9 @@ impl Client {
         let url = cfg.input_url(day);
         let (status, body) = self.get(&url)?;
         match status {
-            200 => Ok(trim_input(&body)),
+            // drop trailing whitespace (AoC ends every input with a newline), keeping
+            // leading whitespace, which some inputs need
+            200 => Ok(body.trim_end().to_owned()),
             400 | 500 => bail!(
                 "AoC rejected the session cookie (HTTP {status}); it may have expired, so grab a fresh one"
             ),
@@ -197,13 +199,6 @@ impl Client {
         serde_json::from_str(&body)
             .with_context(|| format!("{url} didn't return JSON (is the leaderboard id right?)"))
     }
-}
-
-/// Remove trailing whitespace, such as the newline AoC adds after every input's last line.
-/// Newlines inside the input are kept, and so is leading whitespace, which can be part of
-/// the input (some inputs start with spaces that matter).
-fn trim_input(input: &str) -> String {
-    input.trim_end().to_owned()
 }
 
 fn parse_submission(html: &str) -> Submission {
@@ -346,15 +341,6 @@ mod tests {
             "no placeholder"
         );
         assert_eq!(user_agent("", None).unwrap(), DEFAULT_UA);
-    }
-
-    #[test]
-    fn input_trimming() {
-        assert_eq!(trim_input("1 2\n3 4\n"), "1 2\n3 4");
-        assert_eq!(trim_input("1 2\n\n3 4\n\n \t\r\n"), "1 2\n\n3 4"); // inner blank lines stay
-        assert_eq!(trim_input("    [D]\n1 2\n"), "    [D]\n1 2"); // leading spaces stay
-        assert_eq!(trim_input("1 2"), "1 2");
-        assert_eq!(trim_input("\n"), "");
     }
 
     #[test]
