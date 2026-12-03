@@ -2,9 +2,10 @@
 
 use crate::answer::Answer;
 use std::char;
+use std::collections::HashMap;
 use std::convert::From;
 
-#[derive(Clone)]
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 #[repr(isize)]
 enum Colours {
     Red = 0,
@@ -13,6 +14,19 @@ enum Colours {
     Green = 3,
     Blue = 4,
     Violet = 5,
+}
+
+impl Colours {
+    fn prev(&mut self) {
+        *self = match *self {
+            Colours::Red => Colours::Violet,
+            Colours::Orange => Colours::Red,
+            Colours::Yellow => Colours::Orange,
+            Colours::Green => Colours::Yellow,
+            Colours::Blue => Colours::Green,
+            Colours::Violet => Colours::Blue,
+        }
+    }
 }
 
 impl From<Colours> for isize {
@@ -71,7 +85,7 @@ pub fn puzzle1(input: &str) -> Result<Answer, String> {
     let mut cursor: isize = 0;
     for ch in input.chars() {
         let target = Colours::try_from(ch)?;
-        let intarget = isize::from(target.clone());
+        let intarget = isize::from(target);
         if intarget > cursor {
             distance += intarget - cursor;
         } else {
@@ -82,9 +96,35 @@ pub fn puzzle1(input: &str) -> Result<Answer, String> {
     Ok(Answer::from(distance))
 }
 
-#[allow(unused_variables)] // `input` is unused until you start; delete this line then
+fn char_histogram(input: &str) -> HashMap<char, u16> {
+    input
+        .chars()
+        .fold(HashMap::<char, u16>::new(), |mut map, el| {
+            map.entry(el)
+                .and_modify(|counter| *counter += 1)
+                .or_insert(1);
+            map
+        })
+}
+
 pub fn puzzle2(input: &str) -> Result<Answer, String> {
-    Ok(Answer::Unsolved)
+    let histogram: HashMap<Colours, u16> = char_histogram(input)
+        .into_iter()
+        .map(|(k, c)| (Colours::try_from(k).unwrap(), c))
+        .collect();
+
+    let mut program: Vec<char> = vec![];
+    let mut current = Colours::Red;
+    while {
+        if let Some(val) = histogram.get(&current) {
+            program.extend(vec![char::from(current); *val as usize]);
+        }
+        current.prev();
+        current != Colours::Red
+    } {}
+
+    // TODO: use the numbers you have, instead of creating `program` and calling puzzle1...
+    puzzle1(&program.into_iter().collect::<String>())
 }
 
 #[cfg(test)]
@@ -120,18 +160,18 @@ mod tests {
 
     #[test]
     fn part2_example1() {
-        assert_eq!(puzzle1(EXAMPLE5), Ok(Answer::from(32)));
+        assert_eq!(puzzle2(EXAMPLE5), Ok(Answer::from(32)));
     }
     #[test]
     fn part2_example2() {
-        assert_eq!(puzzle1(EXAMPLE6), Ok(Answer::from(33)));
+        assert_eq!(puzzle2(EXAMPLE6), Ok(Answer::from(33)));
     }
     #[test]
     fn part2_example3() {
-        assert_eq!(puzzle1(EXAMPLE7), Ok(Answer::from(55)));
+        assert_eq!(puzzle2(EXAMPLE7), Ok(Answer::from(55)));
     }
     #[test]
     fn part2_example4() {
-        assert_eq!(puzzle1(EXAMPLE8), Ok(Answer::from(103)));
+        assert_eq!(puzzle2(EXAMPLE8), Ok(Answer::from(103)));
     }
 }

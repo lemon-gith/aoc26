@@ -3,5 +3,5 @@
 
 [year.2026]
 current_day = 2
-completed = [1]
-part1_only = [2]
+completed = [1, 2]
+part1_only = []

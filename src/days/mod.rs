@@ -5,6 +5,7 @@
 //! Each day module must have `pub fn puzzle1(&str)` and `pub fn puzzle2(&str)`,
 //! both returning `Result<Answer, String>` (see `template.rs.txt`).
 
+mod utils;
 use crate::answer::Answer;
 
 macro_rules! days {
