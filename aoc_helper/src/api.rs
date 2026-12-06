@@ -134,7 +134,8 @@ impl Client {
         let url = cfg.input_url(day);
         let (status, body) = self.get(&url)?;
         match status {
-            200 => Ok(body),
+            // drop trailing whitespace keep leading whitespace (AoC 2022 day05)
+            200 => Ok(body.trim_end().to_owned()),
             400 | 500 => bail!(
                 "AoC rejected the session cookie (HTTP {status}); it may have expired, so grab a fresh one"
             ),
